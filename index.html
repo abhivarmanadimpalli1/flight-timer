@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Focus Flight — Your Study Journey Awaits</title>
+  
+  <!-- Preconnect to Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  
+  <!-- Load required fonts: Orbitron, Space Mono, DM Sans, Courier Prime, Bebas Neue -->
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Orbitron:wght@400..900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Ambient Background Layers -->
+  <div class="ambient-layer bg-gradient"></div>
+  <canvas id="starfield-canvas" class="ambient-layer"></canvas>
+  <div class="ambient-layer noise-overlay"></div>
+  <div class="ambient-layer aurora-glow"></div>
+  <video id="flight-bg-video" class="ambient-layer flight-video" loop muted playsinline preload="none"></video>
+
+  <!-- Notification Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Main App Container (Managed by State Machine) -->
+  <main id="app-root">
+    
+    <!-- SCREEN 1: LAUNCH -->
+    <section id="screen-launch" class="screen active flex-center">
+      <div class="launch-content">
+        <h1 class="brand-wordmark glow-text">FOCUS FLIGHT</h1>
+        <p class="tagline">YOUR STUDY JOURNEY AWAITS</p>
+        <button id="btn-begin-journey" class="btn-primary mt-12">→ Begin Your Journey</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: ROUTE SELECTION -->
+    <section id="screen-route" class="screen flex-center">
+      <div class="glass-card route-card">
+        <div class="card-header">
+          <h2 class="brand-wordmark-sm">FOCUS FLIGHT</h2>
+          <span class="airplane-morph">✈️</span>
+        </div>
+        <p class="section-label">SELECT ROUTE</p>
+
+        <div class="route-selector">
+          <div class="dropdown-group">
+            <label>DEPARTURE</label>
+            <input type="text" id="select-departure" class="dark-select" list="airports-list" placeholder="Search Airport or IATA" autocomplete="off" />
+          </div>
+          
+          <button id="btn-swap-route" class="swap-btn" aria-label="Swap Routes">
+            <i data-lucide="arrow-down-up"></i>
+          </button>
+          
+          <div class="dropdown-group">
+            <label>DESTINATION</label>
+            <input type="text" id="select-destination" class="dark-select" list="airports-list" placeholder="Search Airport or IATA" autocomplete="off" />
+          </div>
+          
+          <datalist id="airports-list"></datalist>
+        </div>
+
+        <div id="flight-data-row" class="flight-data-row hidden">
+          <div class="data-pill">
+            <span class="pill-label">DISTANCE</span>
+            <span class="pill-value" id="disp-distance">--</span><span class="pill-unit">km</span>
+          </div>
+          <div class="data-pill">
+            <span class="pill-label">EST. FLIGHT</span>
+            <span class="pill-value" id="disp-est-time">--:--</span>
+          </div>
+        </div>
+
+        <div class="focus-adjuster mt-6">
+          <label>ADJUST FOCUS TIME</label>
+          <div class="adjuster-controls">
+            <button id="btn-time-minus" class="adj-btn">−</button>
+            <span id="disp-focus-time" class="time-display">--h --m</span>
+            <button id="btn-time-plus" class="adj-btn">+</button>
+          </div>
+        </div>
+
+        <button id="btn-select-seat" class="btn-gradient mt-8 w-full disabled">→ Select Seat</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: SEAT SELECTION -->
+    <section id="screen-seat" class="screen flex-center">
+      <div class="glass-card seat-card">
+        <div class="card-header">
+          <h2 class="brand-wordmark-sm">FOCUS FLIGHT</h2>
+          <span class="airplane-morph">✈️</span>
+        </div>
+        <p class="section-label">SELECT YOUR SEAT</p>
+        
+        <div class="cabin-container mt-6">
+          <div class="cockpit"></div>
+          <div id="seat-map" class="seat-map">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="seat-legend mt-6">
+          <div class="legend-item"><div class="seat-legend-box available"></div> Available</div>
+          <div class="legend-item"><div class="seat-legend-box occupied"></div> Occupied</div>
+          <div class="legend-item"><div class="seat-legend-box selected"></div> Selected</div>
+        </div>
+
+        <button id="btn-confirm-seat" class="btn-gradient mt-8 w-full disabled">→ Confirm & View Pass</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: BOARDING PASS -->
+    <section id="screen-boarding-pass" class="screen flex-center">
+      <div class="boarding-pass-wrapper">
+        <div id="boarding-pass-card" class="boarding-pass-card">
+          <!-- Top Half -->
+          <div class="pass-header gradient-bg">
+            <div class="pass-flight-info">
+              <span class="flight-num">FF 501</span>
+              <span class="class-label">Business & Focus Class</span>
+            </div>
+          </div>
+          <div class="pass-body">
+            <div class="pass-route-large">
+              <div class="city-code" id="pass-dep-code">JFK</div>
+              <div class="plane-divider">——✈——</div>
+              <div class="city-code" id="pass-dest-code">ICN</div>
+            </div>
+            <div class="pass-cities">
+              <span id="pass-dep-city">New York</span>
+              <span id="pass-dest-city">Seoul</span>
+            </div>
+            <div class="pass-details-grid">
+              <div class="detail-item">
+                <label>PASSENGER</label>
+                <div class="value editable" id="pass-name" contenteditable="true" spellcheck="false">Student</div>
+              </div>
+              <div class="detail-item">
+                <label>DURATION</label>
+                <div class="value" id="pass-duration">--:--</div>
+              </div>
+              <div class="detail-item">
+                <label>GATE</label>
+                <div class="value" id="pass-gate">F12</div>
+              </div>
+              <div class="detail-item">
+                <label>SEAT</label>
+                <div class="value seat-value" id="pass-seat">1A</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Perforation -->
+          <div class="perforation"></div>
+
+          <!-- Bottom Half -->
+          <div class="pass-footer">
+            <div class="barcode-container">
+               <svg id="barcode-svg"></svg>
+               <div class="laser-scan"></div>
+            </div>
+            <div class="stamp-overlay hidden" id="boarding-stamp">BOARDING</div>
+          </div>
+        </div>
+
+        <div class="pass-actions mt-8">
+          <button id="btn-begin-boarding" class="btn-gradient w-full">→ Begin Boarding</button>
+          <div class="pass-links">
+             <button id="btn-change-route" class="link-btn text-mist">← Change Route</button>
+             <button id="btn-share-pass" class="link-btn text-mist">Share Pass <i data-lucide="share" class="w-4 h-4 inline"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: FLIGHT MODE -->
+    <section id="screen-in-flight" class="screen">
+      <!-- HUD Overlay -->
+      <header class="hud-header">
+        <div class="hud-route">
+          <span id="hud-dep">JFK</span> <i data-lucide="chevron-right" class="w-4 h-4 mx-2"></i> <span id="hud-dest">ICN</span>
+        </div>
+        <div class="hud-flight">FLIGHT FF 501</div>
+        <div class="hud-controls">
+          <button id="btn-toggle-audio" class="icon-btn" title="Toggle Cabin Sound">
+            <i data-lucide="volume-2" id="icon-volume"></i>
+          </button>
+          <button id="btn-abort-flight" class="icon-btn text-red" title="Abort Flight">
+            <i data-lucide="x-circle"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="flight-center-stage">
+         <div class="cruising-status">
+            <i data-lucide="plane" class="w-5 h-5 mr-2"></i> IN FLIGHT · CRUISING ALTITUDE 38,000 FT
+         </div>
+         <div class="massive-countdown" id="flight-countdown">--:--:--</div>
+         <div class="countdown-label">REMAINING FLIGHT TIME</div>
+      </div>
+
+      <div class="flight-dashboard">
+        <!-- Interactive Map Wrapper -->
+        <div class="map-container" id="map-container">
+           <svg id="flight-map-svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-bar-container">
+          <div class="progress-labels">
+            <span id="prog-dep-code">JFK</span>
+            <span id="prog-percent">0%</span>
+            <span id="prog-dest-code">ICN</span>
+          </div>
+          <div class="progress-track">
+             <div class="progress-fill" id="progress-fill"></div>
+             <div class="progress-plane" id="progress-plane">✈</div>
+          </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-row">
+          <span>DISTANCE: <span id="stat-dist">--</span> km</span>
+          <span>ELAPSED: <span id="stat-elapsed">00:00</span></span>
+          <span>SESSIONS TODAY: <span id="stat-sessions">1</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: ARRIVED -->
+    <section id="screen-arrived" class="screen flex-center hidden">
+       <div class="arrived-content text-center">
+          <h2 class="massive-text fade-in-up">YOU'VE ARRIVED</h2>
+          <h1 class="destination-glow glow-text fade-in-up delay-1" id="arrive-dest">SEOUL</h1>
+          
+          <div class="glass-card mt-8 fade-in-up delay-2 max-w-md mx-auto">
+             <div class="stats-grid grid-3">
+                <div class="stat-box">
+                   <div class="stat-lbl">FOCUS TIME</div>
+                   <div class="stat-val text-cyan" id="arrive-time">--</div>
+                </div>
+                <div class="stat-box">
+                   <div class="stat-lbl">DISTANCE</div>
+                   <div class="stat-val text-cyan"><span id="arrive-dist">--</span> km</div>
+                </div>
+                <div class="stat-box">
+                   <div class="stat-lbl">XP EARNED</div>
+                   <div class="stat-val text-cyan">+<span id="arrive-xp">--</span></div>
+                </div>
+             </div>
+          </div>
+
+          <div class="mt-12 flex gap-4 justify-center fade-in-up delay-3">
+             <button id="btn-next-flight" class="btn-primary">Book Next Flight</button>
+             <button id="btn-view-log" class="btn-outline">View Flight Log</button>
+          </div>
+       </div>
+    </section>
+
+  </main>
+
+  <!-- External Libraries via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+  
+  <!-- App Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
